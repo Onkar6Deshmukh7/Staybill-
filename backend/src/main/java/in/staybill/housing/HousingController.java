@@ -32,6 +32,7 @@ public class HousingController {
     public Map<String, Object> snapshot() {
         return Map.of(
                 "today", today(),
+                "checkInPayments", true,
                 "deposit",
                         db.queryForObject(
                                 "SELECT deposit_percent FROM billing_policy", BigDecimal.class),
@@ -78,7 +79,8 @@ public class HousingController {
 
     record Policy(BigDecimal deposit) {}
 
-    record Move(Long occupancy, Long bed, LocalDate date, Long rent, boolean exclusive, boolean keepDeposit) {}
+    record Move(Long occupancy, Long bed, LocalDate date, Long rent, boolean exclusive, boolean keepDeposit,
+                in.staybill.finance.OpeningPayments payments) {}
 
     @PostMapping("/buildings")
     public long createBuilding(@RequestBody Building input) {
@@ -144,6 +146,6 @@ public class HousingController {
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     Map<String, String> duplicate() {
-        return Map.of("message", "Check for a duplicate name, room number or overlapping stay.");
+        return Map.of("message", "Check for a duplicate payment reference, name, room number or overlapping stay.");
     }
 }

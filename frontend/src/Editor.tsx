@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CheckInPayments, readPayments } from './CheckInPayments'
 import { X } from 'lucide-react'
 import {
   ordinal,
@@ -95,6 +96,7 @@ export default function EditDialog({ data, edit, close, saved }: Props) {
     if (busy || (moving && invalidDate)) return
     setError('')
     const form = new FormData(event.currentTarget)
+    const payments = readPayments(form)
     const archived = form.has('archived')
     const name = form.get('name')
     const amount = (key: string) => (form.get(key) ? Math.round(Number(form.get(key)) * 100) : null)
@@ -128,7 +130,9 @@ export default function EditDialog({ data, edit, close, saved }: Props) {
             archived,
             anchor: resident?.billing_anchor,
             billingDay: adding ? Number(chosenDay) : undefined,
-            checkIn: assign ? { bed, date: effective, exclusive, rent: amount('rent') } : undefined,
+            checkIn: assign
+              ? { bed, date: effective, exclusive, payments, rent: amount('rent') }
+              : undefined,
           })
           break
         case 'policy':
@@ -137,6 +141,7 @@ export default function EditDialog({ data, edit, close, saved }: Props) {
         default:
           await request('residents/' + id + '/' + type, 'POST', {
             occupancy: stay?.id,
+            payments,
             keepDeposit: reduction > 0 && keep,
             date: form.get('date'),
             bed: type === 'checkout' ? null : bed,
@@ -539,6 +544,23 @@ export default function EditDialog({ data, edit, close, saved }: Props) {
                 )}
               </div>
             )}
+            {data.checkInPayments &&
+              (assign || type === 'check-in') &&
+              bed &&
+              effective &&
+              effective >= '2000-01-01' &&
+              effective <= data.today &&
+              agreed != null &&
+              deposit != null && (
+                <CheckInPayments
+                  key={[bed, effective, chosenDay, agreed, deposit].join('/')}
+                  start={effective}
+                  today={data.today}
+                  monthly={agreed}
+                  deposit={deposit}
+                  day={Number(resident?.billing_anchor.slice(-2) || chosenDay)}
+                />
+              )}
             {type === 'checkout' && (
               <p>
                 Checkout releases the bed and opens a settlement in Billing. Review final bills and

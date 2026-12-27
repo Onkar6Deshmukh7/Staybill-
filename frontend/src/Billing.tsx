@@ -277,7 +277,7 @@ export default function Billing({ data, page, initial, refresh }: Props) {
                       </label>
                       <Price />
                       <label>
-                        Date
+                        {kind === 'PAYMENT' ? 'Actual payment date' : 'Date'}
                         <input
                           name="date"
                           type="date"
@@ -318,6 +318,12 @@ export default function Billing({ data, page, initial, refresh }: Props) {
                         </label>
                       )}
                     </div>
+                    {kind === 'PAYMENT' && (
+                      <small className="hint">
+                        Use the day you received the money. Late fees are recalculated
+                        automatically.
+                      </small>
+                    )}
                     <p>This records a ledger entry. StayBill does not move money.</p>
                     <button className="primary">Record {label(kind).toLowerCase()}</button>
                   </form>

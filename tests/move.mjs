@@ -184,3 +184,38 @@ await api('finance', { kind: 'COMPLETE', resident: guest, key: uuid(), confirmed
 await api('finance', { kind: 'RUN', key: uuid() })
 assert.equal((await account()).balance, 0)
 console.log('Multiple moves, partial deposit, early checkout and one-paise refund limits passed')
+
+// Collect before billing runs. Entry time must never substitute for receipt time.
+const [early, late] = await twoBeds('Opening receipts')
+const arrived = day(today, -12)
+const terms = {
+  asOf: today, confirmed: true, expectedRent: 2000000,
+  expectedDeposit: 1000000, expectedTotal: 3000000,
+}
+const checkIn = (bed, payments, status = 200) =>
+  api('residents', {
+    name: uuid(), billingDay: Number(arrived.slice(-2)),
+    checkIn: { bed, date: arrived, payments },
+  }, status)
+const receipt = { account: 'OPERATING', date: arrived, amount: 2000000, method: 'Cash', reference: uuid() }
+const count = (await api('housing')).residents.length
+await checkIn(early.id, { ...terms, confirmed: false, paidOnSchedule: true }, 409)
+await checkIn(early.id, { ...terms, expectedTotal: 1, paidOnSchedule: true }, 409)
+await checkIn(early.id, { ...terms, receipts: [receipt, { ...receipt, account: 'DEPOSIT', amount: 1 }] }, 409)
+assert.equal((await api('housing')).residents.length, count)
+const onTime = await checkIn(early.id, { ...terms, paidOnSchedule: true })
+const opening = await api('finance/' + onTime)
+assert.equal(opening.balance, 0)
+assert.equal(opening.lines.filter(l => l.kind === 'PAYMENT').length, 2)
+assert.ok(!opening.lines.some(l => l.kind === 'PENALTY'))
+const delayed = await api('residents', { name: uuid(), anchor: arrived })
+await api('residents/' + delayed + '/check-in', {
+  bed: late.id, date: arrived, payments: { ...terms, receipts: [
+    { ...receipt, amount: 1999999 },
+    { ...receipt, amount: 1, date: day(arrived, 8), reference: uuid() },
+  ] },
+})
+const overdue = await api('finance/' + delayed)
+assert.equal(overdue.lines.filter(l => l.kind === 'PENALTY').length, 2)
+assert.equal(overdue.balance, 1000000 + 20000)
+console.log('Opening payments, duplicate rollback and actual late dates passed')

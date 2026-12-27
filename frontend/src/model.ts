@@ -28,6 +28,7 @@ export type Stay = {
   required_deposit_paise: number
 }
 export type Housing = {
+  checkInPayments?: boolean
   buildings: Building[]
   rooms: Room[]
   beds: Bed[]

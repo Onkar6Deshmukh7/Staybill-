@@ -250,6 +250,8 @@ public class HousingService {
     public void move(long resident, Move move, Action action) {
         BigDecimal percent = lockPolicy();
         LocalDate date = move.date();
+        require(move.payments() == null || action == Action.CHECK_IN,
+                "Record payments for an existing stay in Billing.");
         require(
                 date != null && !date.isAfter(HousingController.today()) && date.getYear() >= 2000,
                 "Use a date from 2000 through today.");
@@ -326,6 +328,11 @@ public class HousingService {
                 date,
                 rent,
                 deposit,move.exclusive());
+        if (move.payments() != null) {
+            LocalDate anchor = db.queryForObject("SELECT billing_anchor FROM resident WHERE id=?",
+                    LocalDate.class, resident);
+            move.payments().recordFor(db, resident, date, anchor, rent, deposit);
+        }
         ledger.sync();
     }
 }
