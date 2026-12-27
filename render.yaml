@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: staybill
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/Render.Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false

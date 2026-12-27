@@ -1,0 +1,30 @@
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a production database password}
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+  frontend:
+    ports: !reset []
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      STAYBILL_HOST: ${STAYBILL_HOST:?Set the public DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+volumes:
+  certificates:
+  config:

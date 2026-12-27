@@ -1,0 +1,14 @@
+**
+!backend/
+backend/**
+!backend/pom.xml
+!backend/src/
+!backend/src/**
+!frontend/
+frontend/**
+!frontend/package*.json
+!frontend/*.ts
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/src/
+!frontend/src/**
