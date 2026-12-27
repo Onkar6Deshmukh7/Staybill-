@@ -33,6 +33,25 @@ class BillingMathTest {
     }
 
     @Test
+    void everyMoveDayRoundsOnceAcrossAllCycleLengths() {
+        for (LocalDate start : List.of(
+                LocalDate.of(2025, 2, 4), LocalDate.of(2024, 2, 4),
+                LocalDate.of(2026, 4, 4), LocalDate.of(2026, 12, 4))) {
+            int days = start.lengthOfMonth();
+            var end = start.plusDays(days);
+            for (int i = 1; i < days; i++) {
+                var move = start.plusDays(i);
+                var old = new Stay(1, 1, 1, start, move, 2000001, 0, start);
+                var changed = new Stay(2, 1, 2, move, null, 1500007, 0, start);
+                long expected = (2000001L * i + 1500007L * (days - i) + days / 2) / days;
+                assertEquals(expected, rent(List.of(old, changed), start, end), move.toString());
+                assertEquals(start, cycle(start, move));
+                assertEquals(end, next(start, start));
+            }
+        }
+    }
+
+    @Test
     void oneExclusiveDayThenSevenSharing() {
         var stays = new java.util.ArrayList<Stay>();
         for(int i=1;i<=7;i++) {

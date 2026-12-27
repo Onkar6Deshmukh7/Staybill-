@@ -39,7 +39,9 @@ for (const keepDeposit of [true, false]) {
     target = await room('B503', 1500000)
   const body = { name: uuid(), billingDay: 4, checkIn: { date: nov, bed } }
   const resident = await api('residents', body)
-  await api('residents', { ...body, name: uuid() }, 409)
+  const rejectedName = uuid()
+  await api('residents', { ...body, name: rejectedName }, 409)
+  assert.ok(!(await api('housing')).residents.some((p) => p.full_name === rejectedName))
   assert.equal((await api('housing')).residents.filter((p) => p.full_name === body.name).length, 1)
   const occupancy = (await api('housing')).stays.find((s) => s.resident_id === resident).id
   const pay = (date, amount, account = 'OPERATING') =>
@@ -133,3 +135,52 @@ await payment(cycle, 1500000 + amount - 2000000 - 250000)
 const settled = await api('finance/' + resident)
 assert.equal(settled.balance, 0)
 console.log('Corrected original check-in, deposit credit and late fees passed')
+
+// Two moves before checkout. Only occupied nights count, even with a prepaid month.
+const billDate = month(today, Number(today.slice(-2)) >= 4 ? 0 : -1)
+const start = month(billDate, -1)
+const cycleDays = (Date.parse(billDate) - Date.parse(start)) / 86400000
+const [firstBed, lastBed] = await twoBeds('Multiple moves')
+const [middleBed] = await twoBeds('Short stay')
+const guest = await api('residents', {
+  name: uuid(),
+  billingDay: 4,
+  checkIn: { date: start, bed: firstBed.id, rent: 2000001 },
+})
+const active = async () =>
+  (await api('housing')).stays.find((s) => s.resident_id === guest && !s.ends_on).id
+const entry = (kind, amount, account = 'OPERATING', status = 200) =>
+  api('finance', {
+    key: uuid(), resident: guest, date: kind === 'PAYMENT' ? start : today,
+    kind, amount, account, method: 'UPI', reference: uuid(), note: 'Checkout test',
+  }, status)
+await entry('PAYMENT', 2000001)
+await entry('PAYMENT', 800000, 'DEPOSIT')
+const move = async (bed, offset, rent) =>
+  api('residents/' + guest + '/transfer', {
+    occupancy: await active(), date: day(start, offset), bed: bed.id, rent, keepDeposit: false,
+  })
+await move(middleBed, 3, 1800007)
+await move(lastBed, 7, 1500000)
+const account = () => api('finance/' + guest)
+const weighted = (lastDays) =>
+  Math.round((3 * 2000001 + 4 * 1800007 + lastDays * 1500000) / cycleDays)
+const nextDue = weighted(cycleDays - 7) - 2000001 + 1500000 - 50000
+// Only 500 of the 8,000 paid is available above the 7,500 requirement.
+await entry('PAYMENT', nextDue - 1)
+const lateDays = Math.max(0, (Date.parse(today) - Date.parse(billDate)) / 86400000 - 6)
+assert.equal((await account()).balance, 1 + lateDays * 10000)
+await entry('PAYMENT', 1)
+await api('finance', { kind: 'RUN', key: uuid() })
+assert.equal((await account()).balance, 0)
+await api('residents/' + guest + '/checkout', { occupancy: await active(), date: day(start, 12) })
+const credit = 2000001 + 800000 + nextDue - weighted(5)
+assert.equal((await account()).balance, -credit)
+await entry('DEPOSIT_DEDUCTION', 750001, 'DEPOSIT', 409)
+await entry('DEPOSIT_DEDUCTION', 1, 'DEPOSIT')
+await entry('REFUND', credit, 'OPERATING', 409)
+await entry('REFUND', credit - 1)
+await api('finance', { kind: 'COMPLETE', resident: guest, key: uuid(), confirmed: true })
+await api('finance', { kind: 'RUN', key: uuid() })
+assert.equal((await account()).balance, 0)
+console.log('Multiple moves, partial deposit, early checkout and one-paise refund limits passed')
