@@ -3,6 +3,7 @@ services:
     name: staybill
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./deploy/Render.Dockerfile
     dockerContext: .
     healthCheckPath: /actuator/health/liveness
