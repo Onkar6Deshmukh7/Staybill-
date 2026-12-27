@@ -54,7 +54,7 @@ public class Ledger {
             Long original,
             LocalDate effective) {}
 
-    record Receipt(long resident, LocalDate day, long value) {}
+    record Receipt(long resident, LocalDate day, long value, boolean deposit) {}
 
     List<Stay> stays() {
         return db.query(
@@ -112,14 +112,14 @@ public class Ledger {
         var payments =
                 db.query(
                         """
-                        SELECT resident_id,effective_on,-amount_paise FROM ledger_transaction
-                        WHERE kind IN ('PAYMENT','CREDIT') AND account='OPERATING' ORDER BY effective_on
+                        SELECT resident_id,effective_on,-amount_paise,account='DEPOSIT' FROM ledger_transaction
+                        WHERE kind IN ('PAYMENT','CREDIT') ORDER BY effective_on
                         """,
                         (rs, i) ->
                                 new Receipt(
                                         rs.getLong(1),
                                         rs.getObject(2, LocalDate.class),
-                                        rs.getLong(3)));
+                                        rs.getLong(3), rs.getBoolean(4)));
         TreeMap<LocalDate, Long> rates = new TreeMap<>();
         db.query(
                 "SELECT starts_on,paise FROM penalty_rate",
@@ -173,8 +173,14 @@ public class Ledger {
                         day.isBefore(stop);
                         day = day.plusDays(1)) {
                     long threshold = day.isBefore(end.plusDays(7)) ? due : cumulative + amount;
-                    long received = 0;
-                    for (Receipt p : paid) if (p.day.isBefore(day)) received += p.value;
+                    long received = 0, deposited = 0;
+                    for (Receipt p : paid) {
+                        if (!p.day.isBefore(day)) break;
+                        if (p.deposit) deposited += p.value;
+                        else received += p.value;
+                    }
+                    // Only a funded reduction can cover rent. Never count the retained deposit.
+                    received += releasedDeposit(history, day, deposited);
                     if (received >= cumulative + amount) break;
                     if (received >= threshold) continue;
                     long fee = rates.floorEntry(day).getValue();
@@ -240,6 +246,8 @@ public class Ledger {
             Original original = originals.get(entry.getKey());
             long before = original == null ? 0 : original.charge.amount;
             if (before == c.amount) continue;
+            // Finalized penalties remain immutable even when calculation rules evolve.
+            if (closed.contains(c.resident) && c.kind.equals("PENALTY")) continue;
             if (closed.contains(c.resident))
                 throw new IllegalArgumentException("This change affects a completed settlement.");
             Stay last = latest.get(c.resident);

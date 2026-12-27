@@ -199,12 +199,25 @@ public class HousingService {
         lockPolicy();
         String label = name(input.name());
         if (id == null) {
-            require(input.anchor() != null, "Choose the original billing date.");
-            return db.queryForObject(
+            LocalDate anchor = input.anchor();
+            if (input.billingDay() != null) {
+                int day = input.billingDay();
+                require(day >= 1 && day <= 31, "Choose a billing day from 1 to 31.");
+                // Keep the existing date column. Store a real occurrence of the requested day,
+                // even when the check-in month is too short (e.g. the 31st in February).
+                LocalDate checkIn = input.checkIn() == null ? null : input.checkIn().date();
+                var month = java.time.YearMonth.from(checkIn == null ? HousingController.today() : checkIn);
+                if (month.lengthOfMonth() < day) month = month.plusMonths(1);
+                anchor = month.atDay(day);
+            }
+            require(anchor != null, "Choose a monthly billing day.");
+            long created = db.queryForObject(
                     "INSERT INTO resident (full_name, billing_anchor) VALUES (?, ?) RETURNING id",
                     Long.class,
                     label,
-                    input.anchor());
+                    anchor);
+            if (input.checkIn() != null) move(created, input.checkIn(), Action.CHECK_IN);
+            return created;
         }
         if (input.archived()) {
             require(
@@ -224,7 +237,7 @@ public class HousingService {
                                 id,
                                 input.anchor())
                         == 1,
-                "Resident not found or original billing date changed.");
+                "Resident not found or billing day changed.");
         return id;
     }
 
@@ -246,7 +259,16 @@ public class HousingService {
         require(
                 exists("SELECT 1 FROM resident WHERE id = ? AND archived_at IS NULL", resident),
                 "Select an active resident.");
+        long previousDeposit = 0;
         if (action != Action.CHECK_IN) {
+            var current = db.queryForList(
+                    "SELECT starts_on,required_deposit_paise FROM occupancy WHERE id=? AND resident_id=? AND ends_on IS NULL",
+                    move.occupancy(), resident);
+            require(!current.isEmpty(), "This stay changed. Refresh and try again.");
+            LocalDate start = ((java.sql.Date) current.getFirst().get("starts_on")).toLocalDate();
+            require(date.isAfter(start), "This stay started on " + start
+                    + ". Choose a later date or correct the check-in date first.");
+            previousDeposit = (Long) current.getFirst().get("required_deposit_paise");
             require(
                     db.update(
                                     """
@@ -260,7 +282,7 @@ public class HousingService {
                                     date,
                                     move.bed(), move.exclusive())
                             == 1,
-                    "Choose a later date and a different bed or occupancy mode. Refresh if the stay changed.");
+                    "Choose another bed or change how the room is shared.");
         }
         if (action == Action.CHECKOUT) {
             require(move.bed() == null, "Checkout cannot assign a bed.");
@@ -290,6 +312,10 @@ public class HousingService {
                         .movePointLeft(2)
                         .setScale(0, RoundingMode.HALF_UP)
                         .longValueExact();
+        // Snapshot the total requirement. Ledger posts only the difference, never a second deposit.
+        if (action == Action.TRANSFER && move.keepDeposit()) {
+            deposit = Math.max(previousDeposit, deposit);
+        }
         db.update(
                 """
                 INSERT INTO occupancy (resident_id, bed_id, starts_on, monthly_rent_paise, required_deposit_paise,exclusive)

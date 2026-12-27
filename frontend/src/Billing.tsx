@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { inventory, date, money, request, type Housing } from './model'
-import { Statement, label, balanceText, type StatementData } from './Statement'
+import { BillSummary, LedgerLines, label, balanceText, type StatementData } from './Statement'
 import Reviews from './Reviews'
 
 export type Bill = {
@@ -236,6 +236,7 @@ export default function Billing({ data, page, initial, refresh }: Props) {
           {!id && <section>Add a resident to open a ledger.</section>}
           {statement && (
             <div key={id + '-' + statement.lines.length}>
+              <BillSummary value={statement} today={data.today} />
               <details className="access">
                 <summary>Resident access</summary>
                 <p>
@@ -338,7 +339,7 @@ export default function Billing({ data, page, initial, refresh }: Props) {
                   </form>
                 </section>
               )}
-              <Statement value={statement} today={data.today} />
+              <LedgerLines value={statement} />
             </div>
           )}
           <section>
@@ -416,6 +417,7 @@ export default function Billing({ data, page, initial, refresh }: Props) {
       )}
       {page === 7 && (
         <Reviews
+          initial={initial}
           data={data}
           bills={finance.bills}
           previews={finance.previews}

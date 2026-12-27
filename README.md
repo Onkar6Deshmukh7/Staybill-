@@ -23,13 +23,17 @@ Open [StayBill](http://localhost:5180) and paste the value of ADMIN_KEY from the
 ## Review walkthrough
 
 1. Select **Add building** and set three monthly rates per resident. Under **Rooms & beds**, add a double and a single room.
-2. Register two residents under **Residents**. Choose an original billing date about two weeks ago and check both into the double room on that date. Dates follow India time.
-3. Select **View ledger**. Record a payment for rent and charges, then a separate receipt for the deposit. Use distinct external references. The app never transfers funds. A backdated payment can reverse penalties through linked adjustments.
+2. Register two residents under **Residents**. Choose **Check in now and assign a room**, enter the actual check-in date and assign different beds. Monthly billing defaults to the check-in day. Days 29–31 use the last day of shorter months and resume on the selected day afterward. Dates follow India time.
+3. Select **View bills & payments**. Record a payment for rent and charges, then a separate receipt for the deposit. Use distinct external references. The app never transfers funds. A backdated payment can reverse penalties through linked adjustments.
 4. Transfer one resident to the single room five days ago. A transfer or checkout must be after the current stay began and no later than today. Inspect current and next-cycle balances.
 5. Under **Electricity**, record a room bill from the first check-in up to today (end excluded). Review both ledgers.
 6. Under **Reconciliation**, change the transfer date or bill amount. Compare the preview with each ledger before approval. Approve once, then inspect the linked adjustments. Cancel stale previews and recalculate them.
 7. Use **Billing → Resident access** to generate a resident key. Copy it immediately and use a private browser window to view that person's statement. Issuing a replacement key revokes the previous one.
 8. Check out a resident. In Billing, review deposit release and any deductions. Enter outstanding power bills before completion. Record an external payment or refund for the net amount and confirm no pending items. Completed accounts are frozen. Register a return visit separately.
+
+Use **Change room or sharing** for a move. The move date counts toward the new room. The next bill shows the rent difference and any deposit adjustment. For a cheaper room, keep the existing deposit (default) or apply the surplus to the next bill. Any unpaid part of a reduction lowers the deposit due. A higher requirement only adds the difference. Record actual receipts separately using the original payment dates.
+
+Use **Correct stay** to fix a recorded check-in or revise the deposit. Preview the changes before approval. The forecast assumes no further transactions or changes before the next billing day.
 
 Use **Settings** to edit the deposit percentage or daily penalty and check service health. Billing runs at startup and daily at 00:05 India time. **Run billing** catches up manually. The following endpoints should return an UP status.
 
@@ -77,5 +81,6 @@ docker compose -p staybill-qa up -d --build --wait
 node tests/finance.mjs
 node tests/exclusive.mjs
 node tests/housing.mjs
+node tests/move.mjs
 docker compose -p staybill-qa down
 ```

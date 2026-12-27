@@ -14,6 +14,7 @@ type Change = {
   original: number
 }
 type Props = {
+  initial: number
   data: Housing
   bills: Bill[]
   previews: Preview[]
@@ -21,15 +22,25 @@ type Props = {
   send: (path: string, body?: object) => Promise<void>
 }
 
-export default function Reviews({ data, bills, previews, revision, send }: Props) {
+export default function Reviews({ initial, data, bills, previews, revision, send }: Props) {
   const { location, buildingName } = inventory(data)
   const person = (id: number) => data.residents.find((p) => p.id === id)?.full_name + ' #' + id
   const [type, setType] = useState('STAY')
-  const [selected, setSelected] = useState(0)
+  const [selected, setSelected] = useState(initial)
   const stay =
     type === 'STAY' ? (data.stays.find((s) => s.id === selected) ?? data.stays[0]) : undefined
   const bill = type === 'BILL' ? (bills.find((b) => b.id === selected) ?? bills[0]) : undefined
   const record = stay ?? bill
+  const previous =
+    stay &&
+    data.stays.find((s) => s.resident_id === stay.resident_id && s.ends_on === stay.starts_on)
+  const standardDeposit = stay
+    ? Math.round((stay.monthly_rent_paise * Math.round(data.deposit * 100)) / 10000)
+    : 0
+  function setDeposit(button: HTMLButtonElement, paise: number) {
+    const field = button.form?.elements.namedItem('deposit')
+    if (field instanceof HTMLInputElement) field.value = String(paise / 100)
+  }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
@@ -90,12 +101,12 @@ export default function Reviews({ data, bills, previews, revision, send }: Props
             <form key={type + record.id} onSubmit={submit}>
               <div className="formgrid">
                 <label>
-                  Start
+                  {stay ? 'Date this stay began' : 'Start date'}
                   <input name="start" type="date" defaultValue={record.starts_on} required />
                 </label>
                 {record.ends_on && (
                   <label>
-                    End (exclusive)
+                    First day outside this period
                     <input name="end" type="date" defaultValue={record.ends_on} required />
                   </label>
                 )}
@@ -134,10 +145,34 @@ export default function Reviews({ data, bills, previews, revision, send }: Props
                   />
                 )}
               </div>
+              {previous && previous.required_deposit_paise > standardDeposit && (
+                <div className="stay-info">
+                  <b>Deposit options for this move</b>
+                  <div className="buttons">
+                    <button
+                      type="button"
+                      onClick={(e) => setDeposit(e.currentTarget, previous.required_deposit_paise)}
+                    >
+                      Keep {money(previous.required_deposit_paise)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => setDeposit(e.currentTarget, standardDeposit)}
+                    >
+                      Apply surplus · keep {money(standardDeposit)}
+                    </button>
+                  </div>
+                  <small>
+                    Based on the saved rent and today’s {data.deposit}% policy. Review the amount
+                    above before previewing.
+                  </small>
+                </div>
+              )}
               {stay && (
                 <p>
-                  Changing a transfer date also changes the adjacent stay boundary. Check the agreed
-                  deposit separately.
+                  Correct a check-in or move date here. A move also updates the previous stay’s end
+                  date. To change a deposit decision, enter the full amount to keep, not the
+                  difference. Preview the bill before approving.
                 </p>
               )}
               <label>

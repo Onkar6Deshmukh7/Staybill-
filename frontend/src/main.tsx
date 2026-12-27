@@ -19,7 +19,16 @@ import {
   House,
   ClipboardList,
 } from 'lucide-react'
-import { inventory, date, money, request, types, type Editor, type Housing } from './model'
+import {
+  inventory,
+  billingDay,
+  date,
+  money,
+  request,
+  types,
+  type Editor,
+  type Housing,
+} from './model'
 import EditDialog from './Editor'
 import './style.css'
 
@@ -72,7 +81,7 @@ function App() {
         {error || 'Loading StayBill…'} {error && <button onClick={refresh}>Retry</button>}
       </main>
     )
-  const { buildings, rooms, beds, current, available, reserved, buildingName, location } =
+  const { buildings, rooms, beds, current, available, reserved, buildingName, location, bedRoom } =
     inventory(data)
   const residents = data.residents.filter((r) => !r.archived)
   const visibleBuildings = data.buildings.filter((b) => b.archived === showArchived)
@@ -399,6 +408,14 @@ function App() {
             {visiblePeople.map((p) => {
               const stay = current.find((s) => s.resident_id === p.id)
               const history = data.stays.filter((s) => s.resident_id === p.id)
+              let roomStart = stay?.starts_on
+              if (stay) {
+                const roomId = bedRoom(stay.bed_id).id
+                for (const prior of history.slice(1)) {
+                  if (prior.ends_on !== roomStart || bedRoom(prior.bed_id).id !== roomId) break
+                  roomStart = prior.starts_on
+                }
+              }
               return (
                 <section key={p.id}>
                   <div className="row">
@@ -413,22 +430,43 @@ function App() {
                       : history.length
                         ? 'Checked out'
                         : 'No active stay'}{' '}
-                    · Billing anchor {date(p.billing_anchor)}
                   </p>
+                  <div className="stay-facts">
+                    <div>
+                      <small>First check-in</small>
+                      <b>
+                        {history.length
+                          ? date(history[history.length - 1].starts_on)
+                          : 'Not checked in'}
+                      </b>
+                    </div>
+                    {stay && (
+                      <div>
+                        <small>In this room since</small>
+                        <b>{date(roomStart!)}</b>
+                      </div>
+                    )}
+                    <div>
+                      <small>Monthly billing day</small>
+                      <b>{billingDay(p.billing_anchor)}</b>
+                    </div>
+                  </div>
                   {stay && (
                     <p>
-                      Rent {money(stay.monthly_rent_paise)} / month · Required deposit{' '}
-                      {money(stay.required_deposit_paise)}
+                      Rent {money(stay.monthly_rent_paise)} / month · Deposit required{' '}
+                      {money(stay.required_deposit_paise)} · Total deposit paid{' '}
+                      {money(p.deposit_paid)}
                     </p>
                   )}
                   <div className="buttons">
-                    <button onClick={() => go(5, p.id)}>View ledger</button>
+                    <button onClick={() => go(5, p.id)}>View bills & payments</button>
                     {!showArchived &&
                       (stay ? (
                         <>
                           <button onClick={() => setEdit({ type: 'transfer', id: p.id })}>
-                            Transfer / change occupancy
+                            Change room or sharing
                           </button>
+                          <button onClick={() => go(7, stay.id)}>Correct stay</button>
                           <button onClick={() => setEdit({ type: 'checkout', id: p.id })}>
                             Check out
                           </button>

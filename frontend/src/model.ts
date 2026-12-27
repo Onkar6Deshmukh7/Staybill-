@@ -10,7 +10,13 @@ export type Room = {
   archived: boolean
 }
 export type Bed = { id: number; slot: number; room_id: number; enabled: boolean }
-export type Resident = { id: number; full_name: string; billing_anchor: string; archived: boolean }
+export type Resident = {
+  id: number
+  full_name: string
+  billing_anchor: string
+  deposit_paid: number
+  archived: boolean
+}
 export type Stay = {
   id: number
   resident_id: number
@@ -40,6 +46,9 @@ export const types = ['Single', 'Double', 'Triple']
 export const money = (value: number) =>
   (value < 0 ? '−₹' : '₹') +
   (Math.abs(value) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+export const ordinal = (day: number) =>
+  day + ([11, 12, 13].includes(day) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] ?? 'th'))
+export const billingDay = (anchor: string) => ordinal(Number(anchor.slice(-2)))
 export const date = (iso: string) =>
   new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', {
     day: 'numeric',

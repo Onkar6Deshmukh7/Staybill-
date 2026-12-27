@@ -12,6 +12,27 @@ import java.util.Map;
 
 class BillingMathTest {
     @Test
+    void decemberMoveCreditsOnlyFundedSurplusOnJanuaryFourth() {
+        var checkIn = LocalDate.of(2026, 11, 4);
+        var move = LocalDate.of(2026, 12, 13);
+        var start = cycle(checkIn, move);
+        var end = next(checkIn, start);
+        assertEquals(LocalDate.of(2027, 1, 4), end);
+        var old = new Stay(1, 1, 1, checkIn, move, 2000000, 1000000, checkIn);
+        for (long deposit : List.of(750000L, 1000000L)) {
+            var history = List.of(old, new Stay(2, 1, 2, move, null, 1500000, deposit, checkIn));
+            assertEquals(2000000, rent(history, checkIn, start));
+            assertEquals(1645161, rent(history, start, end));
+            assertEquals(0, releasedDeposit(history, move, 1000000));
+            assertEquals(0, releasedDeposit(history, end, 500000));
+            long credit = releasedDeposit(history, end, 1000000);
+            assertEquals(1000000 - deposit, credit);
+            assertEquals(deposit == 750000 ? 895161 : 1145161,
+                    rent(history, end, next(checkIn, end)) + rent(history, start, end) - 2000000 - credit);
+        }
+    }
+
+    @Test
     void oneExclusiveDayThenSevenSharing() {
         var stays = new java.util.ArrayList<Stay>();
         for(int i=1;i<=7;i++) {

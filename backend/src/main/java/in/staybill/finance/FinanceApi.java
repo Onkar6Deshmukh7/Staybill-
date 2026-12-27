@@ -52,10 +52,40 @@ public class FinanceApi {
                 statement(resident));
     }
 
+    record RentSegment(String room, long days, long rent) {}
+
+    record NextBill(LocalDate start, LocalDate date, long rent, long deposit,
+                    long cycleRent, List<RentSegment> segments) {}
+
+    private Optional<NextBill> nextBill(long resident) {
+        var active = db.queryForObject(
+                "SELECT max(billing_anchor) FROM resident r JOIN occupancy o ON o.resident_id=r.id"
+                        + " WHERE r.id=? AND ends_on IS NULL", LocalDate.class, resident);
+        if (active == null) return Optional.empty();
+        LocalDate start = BillingMath.cycle(active, Ledger.today());
+        LocalDate end = BillingMath.next(active, start);
+        var parts = db.query("""
+                SELECT r.label, least(coalesce(o.ends_on, ?), ?) - greatest(o.starts_on, ?) AS days,
+                       o.monthly_rent_paise
+                FROM occupancy o JOIN room r ON r.id=o.reserved_room_id
+                WHERE o.resident_id=? AND o.starts_on<? AND (o.ends_on IS NULL OR o.ends_on>?)
+                ORDER BY o.starts_on
+                """, (rs, i) -> new RentSegment(rs.getString(1), rs.getLong(2), rs.getLong(3)),
+                end, end, start, resident, end, start);
+        if (parts.isEmpty()) return Optional.empty();
+        long deposit = db.queryForObject(
+                "SELECT required_deposit_paise FROM occupancy WHERE resident_id=? AND ends_on IS NULL",
+                Long.class, resident);
+        long weighted = parts.stream().mapToLong(p -> p.days() * p.rent()).sum();
+        long cycleRent = BillingMath.divide(weighted, java.time.temporal.ChronoUnit.DAYS.between(start, end));
+        return Optional.of(new NextBill(start, end, parts.getLast().rent(), deposit, cycleRent, parts));
+    }
+
     @GetMapping("/finance/{resident}")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Map<String, Object> statement(@PathVariable long resident) {
         return Map.of(
+                "nextBill", nextBill(resident),
                 "lines",
                 db.queryForList(
                         """
@@ -253,12 +283,14 @@ public class FinanceApi {
             long remaining =
                     db.queryForObject(
                             """
-                            SELECT coalesce(sum(CASE WHEN kind='PAYMENT' THEN -amount_paise
-                                WHEN kind='DEPOSIT_DEDUCTION' THEN -amount_paise ELSE 0 END),0)
+                            SELECT least(coalesce(-sum(amount_paise) FILTER (WHERE kind='PAYMENT'),0),
+                                         coalesce((SELECT required_deposit_paise FROM occupancy
+                                                   WHERE resident_id=? ORDER BY starts_on DESC LIMIT 1),0))
+                                   - coalesce(sum(amount_paise) FILTER (WHERE kind='DEPOSIT_DEDUCTION'),0)
                             FROM ledger_transaction WHERE resident_id=? AND account='DEPOSIT'
                             """,
                             Long.class,
-                            c.resident);
+                            c.resident, c.resident);
             check(
                     settlement != null && c.amount <= remaining,
                     "Deduction exceeds collected deposit.");

@@ -671,3 +671,121 @@ aside {
     flex-wrap: wrap;
   }
 }
+
+.stay-editor {
+  width: min(540px, 95vw);
+  padding: 24px;
+}
+.stay-editor .assign {
+  display: flex;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.stay-info,
+.stay-facts {
+  background: #eef7f5;
+  color: #24493f;
+  padding: 14px 16px;
+  margin: 16px 0;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.stay-info strong {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.stay-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 14px;
+}
+.stay-facts small,
+.hint {
+  color: #496574;
+}
+.hint {
+  margin-top: 7px;
+  line-height: 1.45;
+}
+.money-row {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+.forecast {
+  background: white;
+  padding: 16px 18px;
+  margin: 16px 0;
+  border-radius: 12px;
+}
+.forecast h2 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.forecast .estimate {
+  border-top: 1px solid var(--line);
+  margin: 8px 0;
+  padding-top: 10px;
+  font-weight: 600;
+  color: #07624f;
+}
+.summary h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.stay-editor :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 550px) {
+  .stay-editor {
+    padding: 16px;
+  }
+  .stay-editor .formgrid {
+    grid-template-columns: 1fr;
+  }
+  .stay-info,
+  .forecast {
+    padding: 12px;
+  }
+  .stay-editor select {
+    font-size: 14px;
+  }
+}
+
+.stay-editor .actions {
+  position: sticky;
+  bottom: -24px;
+  padding: 12px 0;
+  background: white;
+  margin: 16px 0 -12px;
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.stay-editor {
+  scroll-padding-bottom: 90px;
+}
+.stay-editor .stay-info label {
+  margin-top: 10px;
+}
+.stay-editor .stay-info select {
+  color: #192e39;
+}
+.stay-editor form label {
+  margin-top: 12px;
+}
+.stay-editor .formgrid > label {
+  min-width: 0;
+}
+.stay-info .buttons {
+  margin: 10px 0;
+}
+@media (max-width: 550px) {
+  .stay-editor .actions {
+    bottom: -16px;
+  }
+}

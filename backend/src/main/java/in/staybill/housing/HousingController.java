@@ -53,7 +53,10 @@ public class HousingController {
                 "residents",
                         db.queryForList(
                                 """
-                                SELECT id, full_name, billing_anchor::text, archived_at IS NOT NULL AS archived
+                                SELECT id, full_name, billing_anchor::text, archived_at IS NOT NULL AS archived,
+                                  coalesce((SELECT -sum(amount_paise) FROM ledger_transaction
+                                    WHERE resident_id=resident.id AND account='DEPOSIT' AND kind='PAYMENT'),0)
+                                    AS deposit_paid
                                 FROM resident ORDER BY full_name
                                 """),
                 "stays",
@@ -69,13 +72,13 @@ public class HousingController {
 
     record Room(Long building, String label, int capacity, Long rent, Long exclusiveRent, boolean archived) {}
 
-    record Resident(String name, LocalDate anchor, boolean archived) {}
+    record Resident(String name, LocalDate anchor, boolean archived, Integer billingDay, Move checkIn) {}
 
     record Availability(boolean enabled) {}
 
     record Policy(BigDecimal deposit) {}
 
-    record Move(Long occupancy, Long bed, LocalDate date, Long rent, boolean exclusive) {}
+    record Move(Long occupancy, Long bed, LocalDate date, Long rent, boolean exclusive, boolean keepDeposit) {}
 
     @PostMapping("/buildings")
     public long createBuilding(@RequestBody Building input) {

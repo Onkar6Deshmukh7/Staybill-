@@ -51,3 +51,16 @@ Docker images and local stack verified. Production Compose, Caddy and installer 
 ## Phase 10 · Documentation
 
 README, architecture notes, implementation tracker and deployment guide updated. Record remote verification after rollout.
+
+## Backlog
+
+- Allow admins to permanently delete a building only if it has no occupancy or financial history. Keep archiving available for buildings with historical records.
+- Let each building specify which room capacities it offers. Require default rents only for those capacities. A building with only two-bed rooms should support shared and exclusive stays without requiring single or triple room rates.
+
+## Resident billing updates
+
+- Added monthly billing days (1st through 31st), explicit check-in and move dates, combined registration and check-in, room search, stay corrections, transfer deposit options and next-bill estimates.
+
+## Optional future work
+
+- Allow changes to a room’s physical capacity after renovation while preserving past stays and billing history. Outside the current project scope.

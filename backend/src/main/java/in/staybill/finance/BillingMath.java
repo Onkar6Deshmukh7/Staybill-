@@ -40,6 +40,20 @@ public final class BillingMath {
         return boundary(anchor, YearMonth.from(start).plusMonths(1));
     }
 
+    // Changes in the required deposit take effect on the following billing date.
+    static long releasedDeposit(List<Stay> history, LocalDate day, long paid) {
+        if (history.size() < 2 || paid == 0) return 0;
+        Stay first = history.getFirst();
+        long required = first.deposit(), peak = required;
+        for (int i = 1; i < history.size(); i++) {
+            Stay stay = history.get(i);
+            if (next(first.anchor(), cycle(first.anchor(), stay.start())).isAfter(day)) break;
+            required = stay.deposit();
+            peak = Math.max(peak, required);
+        }
+        return Math.max(0, Math.min(paid, peak) - required);
+    }
+
     // Round once per cycle, including every room segment.
     public static long rent(List<Stay> stays, LocalDate start, LocalDate end) {
         long weighted = 0;
@@ -51,7 +65,7 @@ public final class BillingMath {
         return divide(weighted, DAYS.between(start, end));
     }
 
-    private static long divide(long value, long divisor) {
+    static long divide(long value, long divisor) {
         return BigDecimal.valueOf(value)
                 .divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP)
                 .longValueExact();
